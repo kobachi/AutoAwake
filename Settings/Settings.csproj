@@ -31,6 +31,7 @@
 
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
+    <UpToDateCheckInput Include="..\Package\Package.appxmanifest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -52,6 +53,20 @@
     <AssemblyTitle>$(Title)</AssemblyTitle>
     <PackageId>Kobachi.AutoAwake</PackageId>
   </PropertyGroup>
+
+  <Target Name="SetAssemblyVersionFromPackageManifest" BeforeTargets="GetAssemblyVersion">
+    <XmlPeek XmlInputPath="$(MSBuildProjectDirectory)\..\Package\Package.appxmanifest"
+             Query="/*[local-name()='Package']/*[local-name()='Identity']/@Version">
+      <Output TaskParameter="Result" PropertyName="_PackageIdentityVersion" />
+    </XmlPeek>
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_PackageIdentityVersion)', '^\d+\.\d+\.\d+\.\d+$'))"
+           Text="Package.appxmanifest must specify a four-part numeric Identity version." />
+    <Error Condition="'$(AssemblyVersion)' != '' and '$(AssemblyVersion)' != '$(_PackageIdentityVersion)'"
+           Text="AssemblyVersion must match Package.appxmanifest Identity version $(_PackageIdentityVersion)." />
+    <PropertyGroup>
+      <AssemblyVersion>$(_PackageIdentityVersion)</AssemblyVersion>
+    </PropertyGroup>
+  </Target>
 
   <Target Name="IncludeCompiledXamlInPublish" AfterTargets="ComputeFilesToPublish">
     <AssignTargetPath Files="@(GeneratedXamlSrc)" RootFolder="$(XamlGeneratedOutputPath)">
