@@ -48,6 +48,9 @@ BEGIN
     IDS_MENU_KEEP_UNLOCKED "Prevent screen saver and lock"
     IDS_SETTINGS_HOTKEY_ERROR "General/Hotkey* must be Modifier+Key (Ctrl, Alt, Shift or Win plus A-Z, 0-9, F1-F24, Space, Enter, Tab, Esc, arrows, Home, End, PageUp, PageDown, Insert, Delete or Num0-Num9) and must not be duplicated."
     IDS_HOTKEY_REGISTER_ERROR "Could not register shortcut keys. Another application may be using them:"
+    IDS_COMMAND_INVALID "An invalid switching command was executed."
+    IDS_COMMAND_MODE "Mode: %1!s!"
+    IDS_COMMAND_PIPE_ERROR "Could not communicate with the AutoAwake instance."
 END
 
 LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
@@ -92,4 +95,7 @@ BEGIN
     IDS_MENU_KEEP_UNLOCKED "スクリーンセーバーと自動ロックを防止"
     IDS_SETTINGS_HOTKEY_ERROR "General/Hotkey* には、修飾キー (Ctrl、Alt、Shift、Win) とキー (A-Z、0-9、F1-F24、Space、Enter、Tab、Esc、矢印、Home、End、PageUp、PageDown、Insert、Delete、Num0-Num9) を + でつないで指定してください。重複は指定できません。"
     IDS_HOTKEY_REGISTER_ERROR "ショートカットキーを登録できませんでした。他のアプリが使用中の可能性があります:"
+    IDS_COMMAND_INVALID "不正な切り替えコマンドが実行されました"
+    IDS_COMMAND_MODE "モード: %1!s!"
+    IDS_COMMAND_PIPE_ERROR "AutoAwake のインスタンスと通信できませんでした。"
 END

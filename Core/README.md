@@ -1,8 +1,14 @@
 # AutoAwake settings
 
-Clicking the tray icon shows a menu with a baseline sleep prevention choice (Auto, Prevent sleep, Prevent display off, Prevent screen saver and lock) and Exit. The baseline is the minimum mode: the strongest of it and any matching condition (NoSleep < KeepDisplay < KeepUnlocked) is applied, and it is active even with no matching condition. Auto keeps the condition-only behavior below. It applies only while running, is not saved, and resets to Auto at each launch.
+Clicking the tray icon shows a menu with a baseline sleep prevention choice (Auto, Prevent sleep, Prevent display off, Prevent screen saver and lock) and Exit. The baseline is the minimum mode: the strongest of it and any matching condition (NoSleep < KeepDisplay < KeepUnlocked) is applied, and it is active even with no matching condition. Auto keeps the condition-only behavior below. The baseline applies only while running, is not saved, and starts in Auto.
 
-Double-click the tray icon to launch `AutoAwakeSettings.exe` from the same directory as `AutoAwakeCore.exe`. Launching `AutoAwakeCore.exe` again also opens Settings instead of starting another tray instance. Only one Settings window can run at a time; a subsequent Settings launch exits without showing anything. An error is shown if Settings cannot be launched.
+Double-click the tray icon to launch `AutoAwakeSettings.exe` from the same directory as `AutoAwakeCore.exe`. Launching `AutoAwakeCore.exe` again without arguments also opens Settings instead of starting another tray instance. Only one Settings window can run at a time; a subsequent Settings launch exits without showing anything. An error is shown if Settings cannot be launched.
+
+## Command-line mode switching
+
+Run `autoawake /mode=(auto|NoSleep|KeepDisplay|KeepUnlocked) [/silent]` to select the baseline, for example `autoawake /mode=KeepDisplay`. Parameters are case-insensitive. Core starts automatically if it is not already running.
+
+A notification confirms the selection even if the mode is unchanged. Use `/silent` to suppress it. Invalid commands do not change the mode and always produce a warning, even with `/silent`.
 
 AutoAwake creates `%APPDATA%\AutoAwake\settings.ini` on first launch. The file is an INI file encoded as UTF-16 LE with a byte order mark (BOM). Edit it with an editor that preserves this encoding; AutoAwake reloads changes while running.
 
@@ -95,10 +101,12 @@ Settings changes are applied while running. Disabling CPU monitoring clears its 
 From `Core\tests` in a Visual Studio Developer Command Prompt:
 
 ```bat
-cl /W4 /Fe:settings_monitor_tests.exe settings_monitor_tests.c ..\settings.c /link /subsystem:console shell32.lib user32.lib pdh.lib
+cl /W4 /Fe:settings_monitor_tests.exe settings_monitor_tests.c ..\settings.c ..\command_ipc.c /link /subsystem:console shell32.lib user32.lib pdh.lib advapi32.lib
 settings_monitor_tests.exe
+cl /W4 /DCOMMAND_IPC_TEST /Fe:command_ipc_tests.exe command_ipc_tests.c ..\command_ipc.c /link /subsystem:console advapi32.lib
+command_ipc_tests.exe
 cl /W4 /Fe:update_suppression_tests.exe update_suppression_tests.c /link /subsystem:console advapi32.lib
 update_suppression_tests.exe
 ```
 
-The tests create disposable settings files in the current directory and use a short-lived child process. Power, tray and update calls are stubbed in the monitor tests. Registry tests use uniquely named keys under HKCU only; they never modify the live HKLM Windows Update keys.
+The tests create disposable settings files in the current directory and use a short-lived child process. Power, tray and update calls are stubbed in the monitor tests. IPC tests use a process-specific pipe and do not communicate with a running Core instance. Registry tests use uniquely named keys under HKCU only; they never modify the live HKLM Windows Update keys.

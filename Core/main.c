@@ -9,6 +9,7 @@
 #include "resource.h"
 #include "settings.h"
 #include "update_suppression.h"
+#include "command_ipc.h"
 
 #pragma comment(lib, "pdh.lib")
 
@@ -23,10 +24,12 @@
 #define ID_APPLICATION_TIMER 3
 #define SETTINGS_RELOAD_DELAY_MS 500
 #define APPLICATION_INTERVAL_MS 5000
+#define COMMAND_STARTUP_TIMEOUT_MS 30000
 #define WM_TRAY (WM_APP + 1)
 
 static const wchar_t window_class[] = L"AwakeTrayWindow";
 static const wchar_t instance_name[] = L"Local\\Kobachi.AutoAwake.Tray.Singleton";
+static const wchar_t command_startup_name[] = L"Local\\Kobachi.AutoAwake.Command.Startup";
 static UINT taskbar_created;
 static HICON closed_icon;
 static HICON open_icon;
@@ -41,7 +44,7 @@ static BOOL application_keep_unlocked;
 static HANDLE display_request;
 static AwakeSettings settings;
 static UpdateSuppression update_state;
-static wchar_t strings[IDS_HOTKEY_REGISTER_ERROR - IDS_TITLE + 1][256];
+static wchar_t strings[IDS_COMMAND_PIPE_ERROR - IDS_TITLE + 1][256];
 
 /* Baseline sleep prevention chosen from the tray menu; held only while running. */
 static BOOL baseline_enabled;
@@ -58,7 +61,7 @@ static BOOL hotkey_failure_reported[HOTKEY_COUNT];
 static BOOL load_strings(HINSTANCE instance)
 {
 	UINT id;
-	for (id = IDS_TITLE; id <= IDS_HOTKEY_REGISTER_ERROR; ++id) {
+	for (id = IDS_TITLE; id <= IDS_COMMAND_PIPE_ERROR; ++id) {
 		int length = LoadStringW(instance, id, strings[id - IDS_TITLE], 256);
 		if (length == 0 || length == 255) {
 			/* A required localized string is missing or may be truncated. */
@@ -556,11 +559,55 @@ static BOOL launch_settings(HWND window)
 	return TRUE;
 }
 
+/* Starts a separate copy of Core without arguments or inherited handles. */
+static BOOL launch_core(void)
+{
+	wchar_t path[32768];
+	wchar_t command_line[32772];
+	STARTUPINFOW startup = { 0 };
+	PROCESS_INFORMATION process = { 0 };
+	DWORD length = GetModuleFileNameW(NULL, path, ARRAYSIZE(path));
+	if (!length || length >= ARRAYSIZE(path) ||
+		FAILED(StringCchPrintfW(command_line, ARRAYSIZE(command_line), L"\"%s\"", path))) return FALSE;
+	startup.cb = sizeof(startup);
+	if (!CreateProcessW(path, command_line, NULL, NULL, FALSE, DETACHED_PROCESS, NULL, NULL, &startup, &process)) return FALSE;
+	CloseHandle(process.hThread);
+	CloseHandle(process.hProcess);
+	return TRUE;
+}
+
+/* Serializes command startup, launching Core only if its session instance is absent. */
+static BOOL dispatch_command(const AwakeCommand *command)
+{
+	HANDLE startup = CreateMutexW(NULL, FALSE, command_startup_name);
+	HANDLE instance;
+	DWORD result;
+	BOOL started = FALSE, succeeded = FALSE;
+	if (!startup) return FALSE;
+	result = WaitForSingleObject(startup, COMMAND_STARTUP_TIMEOUT_MS);
+	if (result != WAIT_OBJECT_0 && result != WAIT_ABANDONED) {
+		CloseHandle(startup);
+		return FALSE;
+	}
+	instance = OpenMutexW(SYNCHRONIZE, FALSE, instance_name);
+	if (instance) {
+		CloseHandle(instance);
+	} else if (GetLastError() == ERROR_FILE_NOT_FOUND) {
+		if (!launch_core()) goto done;
+		started = TRUE;
+	} else goto done;
+	succeeded = started ? command_send_wait(command, COMMAND_STARTUP_TIMEOUT_MS) : command_send(command);
+ done:
+	if (!ReleaseMutex(startup)) succeeded = FALSE;
+	CloseHandle(startup);
+	return succeeded;
+}
+
 /* Applies a baseline selection and refreshes sleep prevention.
  * window: Tray window.
  * command: One of the ID_BASELINE_* identifiers.
  */
-static void apply_baseline(HWND window, UINT command)
+static BOOL apply_baseline(HWND window, UINT command)
 {
 	baseline_enabled = command != ID_BASELINE_AUTO;
 	if (command == ID_BASELINE_NO_SLEEP) {
@@ -570,7 +617,40 @@ static void apply_baseline(HWND window, UINT command)
 	} else if (command == ID_BASELINE_KEEP_UNLOCKED) {
 		baseline_action = CPU_USAGE_KEEP_UNLOCKED;
 	}
-	update_prevention(window);
+	return update_prevention(window);
+}
+
+/* Applies a command and reports the selection or invalid request when required.
+ * window: Tray window used for sleep prevention and notifications.
+ * command: Validated selection, or an invalid request with mode zero.
+ */
+static BOOL apply_command(HWND window, const AwakeCommand *command)
+{
+	static const UINT names[] = { IDS_MENU_AUTO, IDS_MENU_NO_SLEEP, IDS_MENU_KEEP_DISPLAY, IDS_MENU_KEEP_UNLOCKED };
+	NOTIFYICONDATAW icon = { 0 };
+	if (command->mode && !apply_baseline(window, ID_BASELINE_AUTO + command->mode - 1)) return FALSE;
+	if (command->mode && command->silent) return TRUE;
+	icon.cbSize = sizeof(icon);
+	icon.hWnd = window;
+	icon.uID = ID_TRAY;
+	icon.uFlags = NIF_INFO;
+	icon.dwInfoFlags = command->mode ? NIIF_INFO : NIIF_WARNING;
+	lstrcpynW(icon.szInfoTitle, text(IDS_TITLE), ARRAYSIZE(icon.szInfoTitle));
+	if (command->mode) {
+		DWORD_PTR arguments[] = { (DWORD_PTR)text(names[command->mode - 1]) };
+		if (!FormatMessageW(FORMAT_MESSAGE_FROM_STRING | FORMAT_MESSAGE_ARGUMENT_ARRAY,
+			text(IDS_COMMAND_MODE), 0, 0, icon.szInfo, ARRAYSIZE(icon.szInfo), (va_list *)arguments)) {
+			MessageBoxW(window, text(IDS_TRAY_UPDATE_ERROR), text(IDS_TITLE), MB_OK | MB_ICONERROR);
+			return FALSE;
+		}
+	} else {
+		lstrcpynW(icon.szInfo, text(IDS_COMMAND_INVALID), ARRAYSIZE(icon.szInfo));
+	}
+	if (!Shell_NotifyIconW(NIM_MODIFY, &icon)) {
+		MessageBoxW(window, text(IDS_TRAY_UPDATE_ERROR), text(IDS_TITLE), MB_OK | MB_ICONERROR);
+		return FALSE;
+	}
+	return TRUE;
 }
 
 /* Displays the tray icon context menu.
@@ -713,7 +793,7 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
 /* Initializes the tray application and runs its message and settings-watch loop.
  * instance: Handle to the application module.
  * previous: Legacy previous-instance handle, unused.
- * command_line: Command-line arguments, unused.
+ * command_line: Legacy ANSI command line, unused; Unicode arguments are read separately.
  * show_command: Requested initial window display state, unused.
  */
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, int show_command)
@@ -728,6 +808,12 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
 	HANDLE watch;
 	HANDLE instance_mutex;
 	DWORD instance_error;
+	CommandServer server;
+	HANDLE waits[2];
+	AwakeCommand initial_command = { 0, 0 };
+	int argc;
+	wchar_t **argv;
+	BOOL has_command;
 
 	(void)previous;
 	(void)command_line;
@@ -737,6 +823,22 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
 		/* Required application resources could not be loaded. */
 		return 1;
 	}
+	argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+	if (!argv) {
+		MessageBoxW(NULL, text(IDS_COMMAND_PIPE_ERROR), text(IDS_TITLE), MB_OK | MB_ICONERROR);
+		return 1;
+	}
+	has_command = argc > 1;
+	if (has_command && !command_parse(argc, argv, &initial_command)) {
+		initial_command.mode = 0;
+		initial_command.silent = 0;
+	}
+	LocalFree(argv);
+	if (has_command) {
+		BOOL succeeded = dispatch_command(&initial_command);
+		if (!succeeded) MessageBoxW(NULL, text(IDS_COMMAND_PIPE_ERROR), text(IDS_TITLE), MB_OK | MB_ICONERROR);
+		return succeeded ? 0 : 1;
+	}
 	instance_mutex = CreateMutexW(NULL, FALSE, instance_name);
 	instance_error = GetLastError();
 	if (!instance_mutex) {
@@ -744,9 +846,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
 		return 1;
 	}
 	if (instance_error == ERROR_ALREADY_EXISTS) {
-		BOOL launched = launch_settings(NULL);
+		BOOL succeeded = launch_settings(NULL);
 		CloseHandle(instance_mutex);
-		return launched ? 0 : 1;
+		return succeeded ? 0 : 1;
 	}
 	initialize_update_suppression();
 	settings_result = settings_load(&settings);
@@ -849,15 +951,50 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
 	}
 	/* Cover changes between the initial load and starting the watch. */
 	reload_settings(window);
+	if (!command_server_start(&server)) {
+		MessageBoxW(window, text(IDS_COMMAND_PIPE_ERROR), text(IDS_TITLE), MB_OK | MB_ICONERROR);
+		DestroyWindow(window);
+		FindCloseChangeNotification(watch);
+		DestroyIcon(closed_icon);
+		DestroyIcon(open_icon);
+		CloseHandle(instance_mutex);
+		return 1;
+	}
+	waits[0] = watch;
+	waits[1] = server.event;
 	for (;;) {
-		wait_result = MsgWaitForMultipleObjects(1, &watch, FALSE, INFINITE, QS_ALLINPUT);
-		if (wait_result == WAIT_OBJECT_0) {
+		if (!command_server_timeout(&server)) {
+			MessageBoxW(window, text(IDS_COMMAND_PIPE_ERROR), text(IDS_TITLE), MB_OK | MB_ICONERROR);
+			exit_code = 1;
+			break;
+		}
+		wait_result = MsgWaitForMultipleObjects(2, waits, FALSE, 1000, QS_ALLINPUT);
+		if (wait_result == WAIT_TIMEOUT) {
+			continue;
+		} else if (wait_result == WAIT_OBJECT_0) {
 			if (!FindNextChangeNotification(watch) || !SetTimer(window, ID_SETTINGS_TIMER, SETTINGS_RELOAD_DELAY_MS, NULL)) {
 				MessageBoxW(window, text(IDS_SETTINGS_WATCH_ERROR), text(IDS_TITLE), MB_OK | MB_ICONERROR);
 				exit_code = 1;
 				break;
 			}
 		} else if (wait_result == WAIT_OBJECT_0 + 1) {
+			AwakeCommand received_command;
+			BOOL received;
+			if (!command_server_step(&server, &received_command, &received)) {
+				MessageBoxW(window, text(IDS_COMMAND_PIPE_ERROR), text(IDS_TITLE), MB_OK | MB_ICONERROR);
+				exit_code = 1;
+				break;
+			}
+			if (received && !apply_command(window, &received_command)) {
+				exit_code = 1;
+				break;
+			}
+			if (received && !command_server_reply(&server)) {
+				MessageBoxW(window, text(IDS_COMMAND_PIPE_ERROR), text(IDS_TITLE), MB_OK | MB_ICONERROR);
+				exit_code = 1;
+				break;
+			}
+		} else if (wait_result == WAIT_OBJECT_0 + 2) {
 			while (PeekMessageW(&message, NULL, 0, 0, PM_REMOVE)) {
 				if (message.message == WM_QUIT) {
 					exit_code = (int)message.wParam;
@@ -874,6 +1011,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
 	}
 	DestroyWindow(window);
 done:
+	command_server_close(&server);
+	if (IsWindow(window)) DestroyWindow(window);
 	FindCloseChangeNotification(watch);
 	DestroyIcon(closed_icon);
 	DestroyIcon(open_icon);

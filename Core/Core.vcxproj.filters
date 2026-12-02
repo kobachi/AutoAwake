@@ -32,6 +32,12 @@
     <ClCompile Include="settings.c">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="command_ipc.c">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <None Include="tests\command_ipc_tests.c">
+      <Filter>ソース ファイル</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Tray.rc">
@@ -46,6 +52,9 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="resource.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="command_ipc.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
   </ItemGroup>

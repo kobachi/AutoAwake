@@ -4,11 +4,12 @@
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:uap18="http://schemas.microsoft.com/appx/manifest/uap/windows10/18"
-  IgnorableNamespaces="uap uap10 desktop rescap uap18">
+  IgnorableNamespaces="uap uap3 uap10 desktop rescap uap18">
 
   <Identity
     Name="kobachi.AutoAwake"
@@ -52,6 +53,11 @@
         <desktop:Extension Category="windows.startupTask" Executable="AutoAwakeCore.exe" EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask TaskId="AutoAwakeCoreStartup" Enabled="false" DisplayName="AutoAwake" />
         </desktop:Extension>
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="AutoAwakeCore.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="autoawake.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
       </Extensions>
     </Application>
   </Applications>

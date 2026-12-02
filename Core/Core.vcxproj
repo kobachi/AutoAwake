@@ -146,8 +146,10 @@
     <Image Include="open.ico" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="command_ipc.c" />
     <ClCompile Include="main.c" />
     <ClCompile Include="settings.c" />
+    <None Include="tests\command_ipc_tests.c" />
     <ClCompile Include="update_suppression.c" />
     <None Include="tests\settings_monitor_tests.c" />
     <None Include="tests\update_suppression_tests.c" />
@@ -156,6 +158,7 @@
     <ResourceCompile Include="Tray.rc" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="command_ipc.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="settings.h" />
     <ClInclude Include="update_suppression.h" />

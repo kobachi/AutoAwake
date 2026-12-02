@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <wchar.h>
 #include "..\update_suppression.h"
+#include "..\command_ipc.h"
 
 static BOOL update_mock_enabled;
 static int update_mock_calls;
@@ -58,11 +59,11 @@ static HANDLE WINAPI test_create_mutex(LPSECURITY_ATTRIBUTES attributes, BOOL ow
 	HANDLE handle;
 	(void)attributes;
 	(void)owner;
-	(void)name;
 	if (mutex_failure) {
 		SetLastError(ERROR_ACCESS_DENIED);
 		return NULL;
 	}
+	if (wcscmp(name, L"Local\\Kobachi.AutoAwake.Command.Startup") == 0) return CreateMutexW(NULL, FALSE, NULL);
 	handle = CreateEventW(NULL, FALSE, FALSE, NULL);
 	if (handle) SetLastError(ERROR_ALREADY_EXISTS);
 	return handle;
@@ -96,6 +97,59 @@ static HINSTANCE WINAPI test_shell_execute(HWND window, LPCWSTR operation, LPCWS
 	return (HINSTANCE)(INT_PTR)(launch_failure ? SE_ERR_FNF : 33);
 }
 
+static BOOL command_instance_exists, command_open_denied, core_launch_failure, command_send_failure;
+static int core_launch_count, command_send_count, command_wait_count;
+static const wchar_t *test_command_line = L"test.exe";
+static DWORD command_wait_timeout;
+static AwakeCommand sent_command;
+static wchar_t core_launch_path[32768], core_launch_arguments[32772];
+static DWORD core_launch_flags;
+
+static LPWSTR WINAPI test_get_command_line(void)
+{
+	return (LPWSTR)test_command_line;
+}
+
+static HANDLE WINAPI test_open_mutex(DWORD access, BOOL inherit, LPCWSTR name)
+{
+	(void)access; (void)inherit; (void)name;
+	if (command_open_denied || !command_instance_exists) {
+		SetLastError(command_open_denied ? ERROR_ACCESS_DENIED : ERROR_FILE_NOT_FOUND);
+		return NULL;
+	}
+	return CreateEventW(NULL, FALSE, FALSE, NULL);
+}
+
+static BOOL WINAPI test_create_process(LPCWSTR path, LPWSTR arguments, LPSECURITY_ATTRIBUTES process_attributes,
+	LPSECURITY_ATTRIBUTES thread_attributes, BOOL inherit, DWORD flags, LPVOID environment, LPCWSTR directory,
+	LPSTARTUPINFOW startup, LPPROCESS_INFORMATION process)
+{
+	(void)process_attributes; (void)thread_attributes; (void)environment; (void)directory; (void)startup;
+	++core_launch_count;
+	lstrcpynW(core_launch_path, path, ARRAYSIZE(core_launch_path));
+	lstrcpynW(core_launch_arguments, arguments, ARRAYSIZE(core_launch_arguments));
+	core_launch_flags = flags;
+	if (core_launch_failure || inherit) return FALSE;
+	process->hProcess = CreateEventW(NULL, FALSE, FALSE, NULL);
+	process->hThread = CreateEventW(NULL, FALSE, FALSE, NULL);
+	return process->hProcess && process->hThread;
+}
+
+static BOOL test_command_send(const AwakeCommand *command)
+{
+	++command_send_count;
+	sent_command = *command;
+	return !command_send_failure;
+}
+
+static BOOL test_command_send_wait(const AwakeCommand *command, DWORD timeout)
+{
+	++command_wait_count;
+	command_wait_timeout = timeout;
+	sent_command = *command;
+	return !command_send_failure;
+}
+
 /* Records a simulated sleep prevention request.
  * flags: Execution-state flags requested by the monitor.
  */
@@ -109,10 +163,14 @@ static EXECUTION_STATE WINAPI test_execution_state(EXECUTION_STATE flags)
  * message: Requested notification-area operation, unused.
  * data: Tray icon data, unused.
  */
+static int command_notifications;
+static wchar_t command_notification_text[256];
 static BOOL WINAPI test_notify_icon(DWORD message, PNOTIFYICONDATAW data)
 {
-	(void)message;
-	(void)data;
+	if (message == NIM_MODIFY && (data->uFlags & NIF_INFO)) {
+		++command_notifications;
+		lstrcpynW(command_notification_text, data->szInfo, ARRAYSIZE(command_notification_text));
+	}
 	return TRUE;
 }
 
@@ -146,6 +204,11 @@ static int WINAPI test_message_box(HWND window, LPCWSTR message, LPCWSTR title, 
 #define GetModuleFileNameW test_module_filename
 #define ShellExecuteW test_shell_execute
 #define CreateMutexW test_create_mutex
+#define OpenMutexW test_open_mutex
+#define CreateProcessW test_create_process
+#define GetCommandLineW test_get_command_line
+#define command_send test_command_send
+#define command_send_wait test_command_send_wait
 #define LoadStringW test_load_string
 #include "..\main.c"
 #undef update_init
@@ -153,6 +216,11 @@ static int WINAPI test_message_box(HWND window, LPCWSTR message, LPCWSTR title, 
 #undef update_set
 #undef update_close
 #undef CreateMutexW
+#undef OpenMutexW
+#undef CreateProcessW
+#undef GetCommandLineW
+#undef command_send
+#undef command_send_wait
 #undef LoadStringW
 #undef SetThreadExecutionState
 #undef PowerCreateRequest
@@ -234,6 +302,43 @@ int main(int argc, char **argv)
 	CHECK(launch_count == 4 && monitor_errors == 2);
 	mutex_failure = FALSE;
 	monitor_errors = 0;
+	{
+		AwakeCommand request = { 3, 1 };
+		command_instance_exists = TRUE;
+		CHECK(dispatch_command(&request));
+		CHECK(core_launch_count == 0 && command_send_count == 1 && command_wait_count == 0);
+		CHECK(sent_command.mode == 3 && sent_command.silent == 1);
+		command_instance_exists = FALSE;
+		CHECK(dispatch_command(&request));
+		CHECK(core_launch_count == 1 && command_send_count == 1 && command_wait_count == 1);
+		CHECK(wcscmp(core_launch_path, module_path) == 0);
+		CHECK(wcscmp(core_launch_arguments, L"\"C:\\Program Files\\AutoAwake\\AutoAwakeCore.exe\"") == 0);
+		CHECK(core_launch_flags == DETACHED_PROCESS && command_wait_timeout == 30000);
+		command_open_denied = TRUE;
+		CHECK(!dispatch_command(&request) && core_launch_count == 1 && command_wait_count == 1);
+		command_open_denied = FALSE;
+		core_launch_failure = TRUE;
+		CHECK(!dispatch_command(&request) && core_launch_count == 2 && command_wait_count == 1);
+		core_launch_failure = FALSE;
+		command_send_failure = TRUE;
+		CHECK(!dispatch_command(&request) && core_launch_count == 3 && command_wait_count == 2);
+		command_send_failure = FALSE;
+		request.mode = 0;
+		request.silent = 0;
+		CHECK(dispatch_command(&request) && sent_command.mode == 0 && sent_command.silent == 0);
+		command_instance_exists = TRUE;
+		test_command_line = L"test.exe /mode=KeepDisplay /silent";
+		CHECK(WinMain(NULL, NULL, NULL, 0) == 0 && sent_command.mode == 3 && sent_command.silent == 1);
+		CHECK(core_launch_count == 4 && command_send_count == 2 && launch_count == 4);
+		test_command_line = L"test.exe /mode=NoSleep /silent /bad";
+		CHECK(WinMain(NULL, NULL, NULL, 0) == 0 && sent_command.mode == 0 && sent_command.silent == 0);
+		CHECK(core_launch_count == 4 && command_send_count == 3 && launch_count == 4);
+		command_instance_exists = FALSE;
+		test_command_line = L"test.exe /mode=auto";
+		CHECK(WinMain(NULL, NULL, NULL, 0) == 0 && sent_command.mode == 1 && sent_command.silent == 0);
+		CHECK(core_launch_count == 5 && command_wait_count == 4 && launch_count == 4);
+		test_command_line = L"test.exe";
+	}
 	CHECK(GetCurrentDirectoryW(ARRAYSIZE(directory), directory) != 0);
 	CHECK(GetTempFileNameW(directory, L"awk", 0, ini) != 0);
 	CHECK(DeleteFileW(ini));
@@ -453,6 +558,24 @@ int main(int argc, char **argv)
 	CHECK(!active && last_flags == ES_CONTINUOUS && monitor_errors == 0 && update_diagnostics == 6);
 	CHECK(set_prevention(NULL, FALSE, CPU_USAGE_KEEP_SYSTEM_AWAKE) && !update_mock_enabled);
 	CHECK(DeleteFileW(ini));
+	{
+		AwakeCommand request = { 2, 0 };
+		lstrcpyW(strings[IDS_COMMAND_INVALID - IDS_TITLE], L"invalid command");
+		lstrcpyW(strings[IDS_COMMAND_MODE - IDS_TITLE], L"selected %1!s! (mode)");
+		lstrcpyW(strings[IDS_MENU_NO_SLEEP - IDS_TITLE], L"no sleep");
+		command_notifications = 0;
+		CHECK(apply_command(NULL, &request) && baseline_enabled && baseline_action == CPU_USAGE_KEEP_SYSTEM_AWAKE);
+		CHECK(command_notifications == 1 && wcscmp(command_notification_text, L"selected no sleep (mode)") == 0);
+		CHECK(apply_command(NULL, &request) && command_notifications == 2);
+		request.silent = 1;
+		CHECK(apply_command(NULL, &request) && command_notifications == 2);
+		request.mode = 0;
+		CHECK(apply_command(NULL, &request) && command_notifications == 3);
+		CHECK(baseline_enabled && baseline_action == CPU_USAGE_KEEP_SYSTEM_AWAKE);
+		CHECK(wcscmp(command_notification_text, L"invalid command") == 0);
+		request.mode = 1;
+		CHECK(apply_command(NULL, &request) && !baseline_enabled && command_notifications == 3);
+	}
 	{
 		Hotkey hotkey = { 0 };
 		CHECK(settings_parse_hotkey(L"Ctrl+Alt+F9", &hotkey) && hotkey.modifiers == (MOD_CONTROL | MOD_ALT) && hotkey.virtual_key == VK_F9);
