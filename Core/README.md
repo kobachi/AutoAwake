@@ -84,6 +84,8 @@ VisibleWindowOnly=1
 - `Action`: required; the sleep prevention mode while the application is running, as described in Actions. Values are case-insensitive.
 - `VisibleWindowOnly`: `1` requires a matching process to have a visible top-level window; `0` matches the running process regardless of its windows. The default is `0`.
 
+Multiple sections can specify the same executable with different conditions. Section order does not affect matching priority.
+
 A window is visible when Windows reports it as visible (`IsWindowVisible`). A minimized window or one obscured by other windows can still count as visible. Only top-level windows on AutoAwake's current desktop are enumerated; a window belonging to a different process does not satisfy the condition.
 
 AutoAwake checks running processes and window visibility at startup, after settings changes and system resume, and every five seconds while application sections exist. A process and, when required, its visible window must remain present until a check to be detected. If a process with a configured executable name cannot be inspected or window enumeration fails, AutoAwake reports the error and exits instead of silently ignoring it.

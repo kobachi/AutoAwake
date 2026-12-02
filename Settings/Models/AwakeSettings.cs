@@ -44,11 +44,8 @@ public sealed partial class AwakeSettings : BindableObject {
 	public ObservableCollection<ApplicationSettings> Applications { get; } = new();
 
 	/// <summary>Adds an executable to the per-application settings.</summary>
-	public bool AddApplication(string filePath) {
+	public void AddApplication(string filePath) {
 		var path = Path.GetFullPath(filePath);
-		if (Applications.Any(application => string.Equals(Path.GetFullPath(application.Path), path, StringComparison.OrdinalIgnoreCase))) {
-			return false;
-		}
 		var name = Path.GetFileNameWithoutExtension(path).Replace('[', '(').Replace(']', ')').Trim();
 		if (string.IsNullOrEmpty(name)) {
 			throw new ArgumentException(@"The executable file name cannot be used as an app name.", nameof(filePath));
@@ -58,12 +55,16 @@ public sealed partial class AwakeSettings : BindableObject {
 			section = $"{name} ({suffix})";
 		}
 		Applications.Add(new ApplicationSettings { SectionName = section, Path = path, Action = SleepPreventionAction.NoSleep });
-		return true;
 	}
 
-	/// <summary>Returns whether a section name is reserved or already used by an application.</summary>
-	private bool IsSectionInUse(string section) => IsReservedSection(section) ||
-		Applications.Any(application => string.Equals(application.SectionName, section, StringComparison.OrdinalIgnoreCase));
+	/// <summary>Returns whether a name can be written as an INI section.</summary>
+	public static bool IsValidSectionName(string section) =>
+		!string.IsNullOrWhiteSpace(section) && section == section.Trim() &&
+		!section.Any(c => char.IsControl(c) || c is '[' or ']');
+
+	/// <summary>Returns whether a section name is reserved or used by another application.</summary>
+	public bool IsSectionInUse(string section, ApplicationSettings? except = null) => IsReservedSection(section) ||
+		Applications.Any(application => application != except && string.Equals(application.SectionName, section, StringComparison.OrdinalIgnoreCase));
 
 	/// <summary>Returns whether a section name is reserved for general or window settings.</summary>
 	private static bool IsReservedSection(string section) =>

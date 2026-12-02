@@ -50,6 +50,9 @@ public sealed partial class SettingsStore : IDisposable {
 	/// <summary>Tracks the most recently reported save error to avoid duplicate notifications.</summary>
 	private string? lastError;
 
+	private bool suspendApplicationSaves;
+	private bool reorderApplications;
+
 	/// <summary>Gets the settings model managed by this store.</summary>
 	public AwakeSettings Settings { get; }
 
@@ -224,10 +227,10 @@ public sealed partial class SettingsStore : IDisposable {
 			throw new FormatException("CpuUsageThreshold must be between 0 and 100.");
 		}
 		ValidateAction(settings.CpuUsageAction);
-		var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "General" };
+		var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "General", "Settings" };
 		foreach (var rule in settings.Applications) {
-			if (string.IsNullOrWhiteSpace(rule.SectionName) || rule.SectionName != rule.SectionName.Trim() || rule.SectionName.IndexOfAny(['[', ']', '\r', '\n', '\0']) >= 0 || !names.Add(rule.SectionName)) {
-				throw new FormatException("Application section names must be unique and cannot be General or contain brackets or line breaks.");
+			if (!AwakeSettings.IsValidSectionName(rule.SectionName) || !names.Add(rule.SectionName)) {
+				throw new FormatException("Application section names must be unique, non-reserved, and cannot contain brackets or control characters.");
 			}
 			var p = rule.Path;
 			if (string.IsNullOrEmpty(p) || p.Length >= 32767 || p != p.Trim() || p.IndexOfAny(['\r', '\n', '\0', '"']) >= 0 || p.EndsWith('\\') ||
@@ -254,7 +257,7 @@ public sealed partial class SettingsStore : IDisposable {
 
 	/// <summary>Saves settings when a monitored property changes.</summary>
 	private void OnPropertyChanged(object? sender, PropertyChangedEventArgs e) {
-		if (sender is ApplicationSettings && e.PropertyName == nameof(ApplicationSettings.ActionIndex)) {
+		if (sender is ApplicationSettings && (suspendApplicationSaves || e.PropertyName == nameof(ApplicationSettings.ActionIndex))) {
 			return;
 		}
 		TrySave();
@@ -270,6 +273,35 @@ public sealed partial class SettingsStore : IDisposable {
 	/// <summary>Updates subscriptions and saves when an application rule is added or removed.</summary>
 	private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) {
 		UpdateSubscriptions();
+		if (e.Action == NotifyCollectionChangedAction.Move) reorderApplications = true;
+		if (!suspendApplicationSaves) TrySave();
+	}
+
+	/// <summary>Applies a dialog edit as one settings update.</summary>
+	public void UpdateApplication(ApplicationSettings rule, string name, SleepPreventionAction action, bool visibleWindowOnly) {
+		if (!Settings.Applications.Contains(rule) || !AwakeSettings.IsValidSectionName(name) || Settings.IsSectionInUse(name, rule)) {
+			throw new ArgumentException("Invalid or duplicate application section name.", nameof(name));
+		}
+		ValidateAction(action);
+		if (!string.Equals(rule.SectionName, name, StringComparison.Ordinal)) reorderApplications = true;
+		suspendApplicationSaves = true;
+		try {
+			rule.SectionName = name;
+			rule.Action = action;
+			rule.VisibleWindowOnly = visibleWindowOnly;
+		} finally {
+			suspendApplicationSaves = false;
+		}
+		TrySave();
+	}
+
+	/// <summary>Defers persistence while the list performs a drag reorder.</summary>
+	public void BeginApplicationReorder() => suspendApplicationSaves = true;
+
+	/// <summary>Persists the final order after a drag operation.</summary>
+	public void EndApplicationReorder() {
+		suspendApplicationSaves = false;
+		reorderApplications = true;
 		TrySave();
 	}
 
@@ -284,6 +316,7 @@ public sealed partial class SettingsStore : IDisposable {
 
 	/// <summary>Attempts to save settings and notifies listeners if the save fails.</summary>
 	private void TrySave() {
+		if (suspendApplicationSaves) return;
 		try {
 			Save();
 			lastError = null;
@@ -326,8 +359,10 @@ public sealed partial class SettingsStore : IDisposable {
 				SaveHotkeys(temp);
 			}
 			var existing = new Dictionary<ApplicationSettings, string>();
-			foreach (var pair in savedSections.Where(pair => !Settings.Applications.Contains(pair.Key) || !string.Equals(pair.Value, pair.Key.SectionName, StringComparison.Ordinal))) {
+			foreach (var pair in savedSections.Where(pair => reorderApplications || !Settings.Applications.Contains(pair.Key) || !string.Equals(pair.Value, pair.Key.SectionName, StringComparison.Ordinal))) {
 				existing.Add(pair.Key, ReadSection(temp, pair.Value));
+			}
+			foreach (var pair in savedSections.Where(pair => existing.ContainsKey(pair.Key))) {
 				WriteSection(temp, pair.Value, null);
 			}
 			WriteValue(temp, "General", "Interval", Settings.Interval.ToString(CultureInfo.InvariantCulture));
@@ -353,6 +388,7 @@ public sealed partial class SettingsStore : IDisposable {
 			}
 			File.Move(temp, path, true);
 			savedSections = updated;
+			reorderApplications = false;
 			changedHotkeys.Clear();
 		} finally {
 			if (File.Exists(temp)) {

@@ -45,12 +45,22 @@
   <data name="ActionKeepUnlocked.Content" xml:space="preserve"><value>スクリーンセーバーと自動ロックを防止</value></data>
   <data name="AddApplication.Text" xml:space="preserve"><value>アプリを追加</value></data>
   <data name="DeleteApplication.Text" xml:space="preserve"><value>削除</value></data>
+  <data name="EditApplication.Text" xml:space="preserve"><value>編集</value></data>
+  <data name="EditApplicationButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>編集</value></data>
+  <data name="ApplicationDialog.Title" xml:space="preserve"><value>アプリの条件設定</value></data>
+  <data name="ApplicationDialog.PrimaryButtonText" xml:space="preserve"><value>OK</value></data>
+  <data name="ApplicationDialog.CloseButtonText" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="ApplicationName.Header" xml:space="preserve"><value>アプリ名</value></data>
+  <data name="ApplicationPath.Header" xml:space="preserve"><value>実行ファイルのパス</value></data>
+  <data name="ApplicationAction.Header" xml:space="preserve"><value>スリープ防止モード</value></data>
+  <data name="ApplicationNameInvalid" xml:space="preserve"><value>名前を入力してください。前後の空白、括弧 [ ]、制御文字は使用できません。</value></data>
+  <data name="ApplicationNameDuplicate" xml:space="preserve"><value>この名前は既に使用されているか、予約されています。</value></data>
   <data name="AddApplicationButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>アプリを追加</value></data>
   <data name="DeleteApplicationButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>削除</value></data>
   <data name="ApplicationAction.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>アプリのスリープ防止モード</value></data>
   <data name="ApplicationVisibleWindowOnly.Text" xml:space="preserve"><value>ウィンドウが表示されている場合のみ</value></data>
+  <data name="ApplicationAnyWindow" xml:space="preserve"><value>ウィンドウの表示状態に関係なく実行中に適用</value></data>
   <data name="ApplicationErrorTitle" xml:space="preserve"><value>アプリを追加できません</value></data>
-  <data name="DuplicateApplication" xml:space="preserve"><value>このパスのアプリは既に追加されています。</value></data>
   <data name="ApplicationPickerError" xml:space="preserve"><value>実行ファイルを追加できませんでした。</value></data>
   <data name="ApplicationDropInvalid" xml:space="preserve"><value>実行ファイル（.exe）をドロップしてください。</value></data>
   <data name="DialogClose" xml:space="preserve"><value>閉じる</value></data>

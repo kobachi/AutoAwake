@@ -127,49 +127,45 @@
                         </StackPanel>
                     </Button>
                     <ListView x:Name="ApplicationList" Grid.Row="1" SelectionMode="None"
-                              HorizontalContentAlignment="Stretch" AllowDrop="True"
+                              HorizontalContentAlignment="Stretch" AllowDrop="True" CanDragItems="True" CanReorderItems="True"
+                              DragItemsStarting="ApplicationList_DragItemsStarting" DragItemsCompleted="ApplicationList_DragItemsCompleted"
                               DragOver="ApplicationList_DragOver" Drop="ApplicationList_Drop"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                               ItemsSource="{x:Bind Settings.Applications, Mode=OneWay}">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="models:ApplicationSettings">
-                                <Grid ColumnSpacing="12" VerticalAlignment="Center"
+                                <Grid ColumnSpacing="12" Padding="6" VerticalAlignment="Center" Background="Transparent"
+                                      PointerEntered="ApplicationRow_PointerEntered" PointerExited="ApplicationRow_PointerExited"
                                       BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" MaxWidth="180" />
-                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{x:Bind SectionName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind SectionName, Mode=OneWay}"
-                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="{x:Bind Path, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Path, Mode=OneWay}"
-                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                    <Grid Grid.Column="2" VerticalAlignment="Center">
-                                        <!-- Measure every localized action so each row reserves the same Auto width. -->
-                                        <Grid Opacity="0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-                                            <ComboBox MinWidth="220" IsTabStop="False" SelectedIndex="0">
-                                                <ComboBoxItem x:Uid="ActionNoSleep" />
-                                            </ComboBox>
-                                            <ComboBox MinWidth="220" IsTabStop="False" SelectedIndex="0">
-                                                <ComboBoxItem x:Uid="ActionKeepDisplay" />
-                                            </ComboBox>
-                                            <ComboBox MinWidth="220" IsTabStop="False" SelectedIndex="0">
-                                                <ComboBoxItem x:Uid="ActionKeepUnlocked" />
-                                            </ComboBox>
-                                        </Grid>
-                                        <StackPanel Spacing="4">
-                                            <ComboBox x:Uid="ApplicationAction" MinWidth="220" HorizontalAlignment="Stretch"
-                                                      SelectedIndex="{x:Bind ActionIndex, Mode=TwoWay}">
-                                                <ComboBoxItem x:Uid="ActionNoSleep" />
-                                                <ComboBoxItem x:Uid="ActionKeepDisplay" />
-                                                <ComboBoxItem x:Uid="ActionKeepUnlocked" />
-                                            </ComboBox>
-                                            <CheckBox IsChecked="{x:Bind VisibleWindowOnly, Mode=TwoWay}">
-                                                <TextBlock x:Uid="ApplicationVisibleWindowOnly" TextWrapping="NoWrap" />
-                                            </CheckBox>
+                                    <Border x:Name="HoverBackground" Grid.ColumnSpan="4" Margin="-6" Visibility="Collapsed" IsHitTestVisible="False"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                    <FontIcon Glyph="&#xE700;" VerticalAlignment="Center" IsHitTestVisible="False" />
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock Text="{x:Bind SectionName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind SectionName, Mode=OneWay}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind Path, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Path, Mode=OneWay}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind local:MainWindow.ApplicationSummary(Action, VisibleWindowOnly), Mode=OneWay}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Button x:Uid="EditApplicationButton" Grid.Column="2" VerticalAlignment="Center" Click="EditApplication_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <SymbolIcon Symbol="Edit" />
+                                            <TextBlock x:Uid="EditApplication" />
                                         </StackPanel>
-                                    </Grid>
+                                    </Button>
                                     <Button x:Uid="DeleteApplicationButton" Grid.Column="3" VerticalAlignment="Center" Click="DeleteApplication_Click">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <SymbolIcon Symbol="Delete" />

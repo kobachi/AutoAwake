@@ -11,6 +11,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.Windows.ApplicationModel.Resources;
 using Microsoft.Windows.Storage.Pickers;
 using Windows.ApplicationModel;
@@ -358,18 +359,24 @@ public sealed partial class MainWindow {
 		}
 	}
 
-	/// <summary>Accepts file drops only when application rules can be added.</summary>
+	private void ApplicationList_DragItemsStarting(object sender, DragItemsStartingEventArgs args) => settingsStore.BeginApplicationReorder();
+
+	private void ApplicationList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args) => settingsStore.EndApplicationReorder();
+
+	/// <summary>Accepts external file drops without intercepting list reordering.</summary>
 	private void ApplicationList_DragOver(object sender, DragEventArgs args) {
-		args.AcceptedOperation = AddApplication.IsEnabled && args.DataView.Contains(StandardDataFormats.StorageItems)
-			? DataPackageOperation.Copy : DataPackageOperation.None;
-		args.Handled = true;
+		if (args.DataView.Contains(StandardDataFormats.StorageItems)) {
+			args.AcceptedOperation = AddApplication.IsEnabled ? DataPackageOperation.Copy : DataPackageOperation.None;
+			args.Handled = true;
+		}
 	}
 
 	/// <summary>Validates dropped files and adds executable application rules.</summary>
 	private async void ApplicationList_Drop(object sender, DragEventArgs args) {
+		if (!args.DataView.Contains(StandardDataFormats.StorageItems)) return;
 		try {
 			args.Handled = true;
-			if (!AddApplication.IsEnabled || !args.DataView.Contains(StandardDataFormats.StorageItems)) {
+			if (!AddApplication.IsEnabled) {
 				return;
 			}
 			AddApplication.IsEnabled = false;
@@ -399,10 +406,36 @@ public sealed partial class MainWindow {
 		}
 	}
 
-	/// <summary>Adds an executable path and reports when it is already configured.</summary>
-	private async Task AddApplicationFile(string path) {
-		if (!Settings.AddApplication(path)) {
-			await ShowApplicationError("DuplicateApplication");
+	/// <summary>Adds an executable path as a new rule.</summary>
+	private Task AddApplicationFile(string path) {
+		Settings.AddApplication(path);
+		return Task.CompletedTask;
+	}
+
+	/// <summary>Returns a localized summary of an application rule.</summary>
+	public static string ApplicationSummary(SleepPreventionAction action, bool visibleWindowOnly) {
+		var resources = new ResourceLoader();
+		var key = action switch {
+			SleepPreventionAction.NoSleep => "ActionNoSleep/Content",
+			SleepPreventionAction.KeepDisplay => "ActionKeepDisplay/Content",
+			SleepPreventionAction.KeepUnlocked => "ActionKeepUnlocked/Content",
+			_ => throw new InvalidOperationException("Invalid sleep prevention action.")
+		};
+		return resources.GetString(key) + " — " + resources.GetString(visibleWindowOnly ? "ApplicationVisibleWindowOnly/Text" : "ApplicationAnyWindow");
+	}
+
+	private void ApplicationRow_PointerEntered(object sender, PointerRoutedEventArgs args) =>
+		((Grid)sender).Children[0].Visibility = Visibility.Visible;
+
+	private void ApplicationRow_PointerExited(object sender, PointerRoutedEventArgs args) =>
+		((Grid)sender).Children[0].Visibility = Visibility.Collapsed;
+
+	private async void EditApplication_Click(object sender, RoutedEventArgs args) {
+		if (sender is Button { DataContext: ApplicationSettings application }) {
+			var dialog = new ApplicationDialog(Settings, application) { XamlRoot = ContentRoot.XamlRoot };
+			if (await dialog.ShowAsync() == ContentDialogResult.Primary) {
+				settingsStore.UpdateApplication(application, dialog.ApplicationName, dialog.Action, dialog.VisibleWindowOnly);
+			}
 		}
 	}
 
