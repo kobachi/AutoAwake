@@ -15,6 +15,7 @@
 
 #define ID_TRAY 1
 #define ID_EXIT 2
+#define ID_SETTINGS 3
 #define ID_BASELINE_AUTO 10
 #define ID_BASELINE_NO_SLEEP 11
 #define ID_BASELINE_KEEP_DISPLAY 12
@@ -22,6 +23,7 @@
 #define ID_SETTINGS_TIMER 1
 #define ID_CPU_TIMER 2
 #define ID_APPLICATION_TIMER 3
+#define ID_TRAY_CLICK_TIMER 4
 #define SETTINGS_RELOAD_DELAY_MS 500
 #define APPLICATION_INTERVAL_MS 5000
 #define COMMAND_STARTUP_TIMEOUT_MS 30000
@@ -44,7 +46,12 @@ static BOOL application_keep_unlocked;
 static HANDLE display_request;
 static AwakeSettings settings;
 static UpdateSuppression update_state;
-static wchar_t strings[IDS_COMMAND_PIPE_ERROR - IDS_TITLE + 1][256];
+static wchar_t strings[IDS_TRAY_TIMER_ERROR - IDS_TITLE + 1][256];
+static BOOL tray_click_pending;
+static BOOL ignore_tray_button_up;
+static DWORD tray_click_time;
+static UINT tray_click_delay;
+static POINT tray_click_position;
 
 /* Baseline sleep prevention chosen from the tray menu; held only while running. */
 static BOOL baseline_enabled;
@@ -61,7 +68,7 @@ static BOOL hotkey_failure_reported[HOTKEY_COUNT];
 static BOOL load_strings(HINSTANCE instance)
 {
 	UINT id;
-	for (id = IDS_TITLE; id <= IDS_COMMAND_PIPE_ERROR; ++id) {
+	for (id = IDS_TITLE; id <= IDS_TRAY_TIMER_ERROR; ++id) {
 		int length = LoadStringW(instance, id, strings[id - IDS_TITLE], 256);
 		if (length == 0 || length == 255) {
 			/* A required localized string is missing or may be truncated. */
@@ -655,10 +662,11 @@ static BOOL apply_command(HWND window, const AwakeCommand *command)
 
 /* Displays the tray icon context menu.
  * window: Tray window that owns the menu.
+ * click_position: Saved click position, or NULL to use the current cursor position.
  */
-static void show_menu(HWND window)
+static void show_menu(HWND window, const POINT *click_position)
 {
-	POINT position;
+	POINT position = { 0 };
 	HMENU menu = CreatePopupMenu();
 	UINT command;
 
@@ -677,23 +685,72 @@ static void show_menu(HWND window)
 		!AppendMenuW(menu, MF_STRING, ID_BASELINE_KEEP_DISPLAY, text(IDS_MENU_KEEP_DISPLAY)) ||
 		!AppendMenuW(menu, MF_STRING, ID_BASELINE_KEEP_UNLOCKED, text(IDS_MENU_KEEP_UNLOCKED)) ||
 		!AppendMenuW(menu, MF_SEPARATOR, 0, NULL) ||
+		!AppendMenuW(menu, MF_STRING, ID_SETTINGS, text(IDS_MENU_SETTINGS)) ||
+		!SetMenuDefaultItem(menu, ID_SETTINGS, FALSE) ||
+		!AppendMenuW(menu, MF_SEPARATOR, 0, NULL) ||
 		!AppendMenuW(menu, MF_STRING, ID_EXIT, text(IDS_EXIT)) ||
 		!CheckMenuRadioItem(menu, ID_BASELINE_AUTO, ID_BASELINE_KEEP_UNLOCKED, selected, MF_BYCOMMAND) ||
-		!GetCursorPos(&position)) {
+		(!click_position && !GetCursorPos(&position))) {
 		/* A menu item or the menu position could not be obtained. */
 		DestroyMenu(menu);
 		MessageBoxW(window, text(IDS_MENU_DISPLAY_ERROR), text(IDS_TITLE), MB_OK | MB_ICONERROR);
 		return;
 	}
 
+	if (click_position) position = *click_position;
 	SetForegroundWindow(window);
 	command = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD, position.x, position.y, 0, window, NULL);
 	DestroyMenu(menu);
 	PostMessageW(window, WM_NULL, 0, 0);
 	if (command == ID_EXIT) {
 		DestroyWindow(window);
+	} else if (command == ID_SETTINGS) {
+		launch_settings(window);
 	} else if (command >= ID_BASELINE_AUTO && command <= ID_BASELINE_KEEP_UNLOCKED) {
 		apply_baseline(window, command);
+	}
+}
+
+static void cancel_tray_click(HWND window)
+{
+	KillTimer(window, ID_TRAY_CLICK_TIMER);
+	tray_click_pending = FALSE;
+}
+
+static void handle_tray_click_timer(HWND window)
+{
+	if (tray_click_pending && (DWORD)(GetTickCount() - tray_click_time) >= tray_click_delay) {
+		cancel_tray_click(window);
+		show_menu(window, &tray_click_position);
+	}
+}
+
+static void handle_tray_click(HWND window, LPARAM event)
+{
+	if (event == WM_LBUTTONDOWN) {
+		ignore_tray_button_up = FALSE;
+	} else if (event == WM_LBUTTONUP) {
+		if (ignore_tray_button_up) {
+			ignore_tray_button_up = FALSE;
+		} else {
+			cancel_tray_click(window);
+			if (!GetCursorPos(&tray_click_position)) {
+				MessageBoxW(window, text(IDS_MENU_DISPLAY_ERROR), text(IDS_TITLE), MB_OK | MB_ICONERROR);
+			} else {
+				tray_click_time = GetTickCount();
+				tray_click_delay = GetDoubleClickTime();
+				tray_click_pending = SetTimer(window, ID_TRAY_CLICK_TIMER, tray_click_delay, NULL) != 0;
+				if (!tray_click_pending)
+					MessageBoxW(window, text(IDS_TRAY_TIMER_ERROR), text(IDS_TITLE), MB_OK | MB_ICONERROR);
+			}
+		}
+	} else if (event == WM_LBUTTONDBLCLK) {
+		cancel_tray_click(window);
+		ignore_tray_button_up = TRUE;
+		launch_settings(window);
+	} else if (event == WM_RBUTTONUP) {
+		cancel_tray_click(window);
+		show_menu(window, NULL);
 	}
 }
 
@@ -742,14 +799,12 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
 			sample_cpu(window);
 		} else if (wparam == ID_APPLICATION_TIMER) {
 			scan_applications(window);
+		} else if (wparam == ID_TRAY_CLICK_TIMER) {
+			handle_tray_click_timer(window);
 		}
 		return 0;
 	case WM_TRAY:
-		if (wparam == ID_TRAY && (lparam == WM_RBUTTONUP || lparam == WM_LBUTTONUP)) {
-			show_menu(window);
-		} else if (wparam == ID_TRAY && lparam == WM_LBUTTONDBLCLK) {
-			launch_settings(window);
-		}
+		if (wparam == ID_TRAY) handle_tray_click(window, lparam);
 		return 0;
 	case WM_HOTKEY:
 		if (wparam >= 1 && wparam <= HOTKEY_COUNT) {
@@ -763,6 +818,8 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
 	case WM_DESTROY:
 	{
 		NOTIFYICONDATAW icon = { 0 };
+		cancel_tray_click(window);
+		ignore_tray_button_up = FALSE;
 		stop_cpu_monitor(window);
 		remove_hotkeys(window);
 		if (!update_close(&update_state)) OutputDebugStringW(L"AutoAwake: Windows Update settings restoration failed during shutdown.\n");

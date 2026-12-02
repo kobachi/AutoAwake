@@ -51,6 +51,8 @@ BEGIN
     IDS_COMMAND_INVALID "An invalid switching command was executed."
     IDS_COMMAND_MODE "Mode: %1!s!"
     IDS_COMMAND_PIPE_ERROR "Could not communicate with the AutoAwake instance."
+    IDS_MENU_SETTINGS "Settings"
+    IDS_TRAY_TIMER_ERROR "Could not start the tray click timer."
 END
 
 LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
@@ -98,4 +100,6 @@ BEGIN
     IDS_COMMAND_INVALID "不正な切り替えコマンドが実行されました"
     IDS_COMMAND_MODE "モード: %1!s!"
     IDS_COMMAND_PIPE_ERROR "AutoAwake のインスタンスと通信できませんでした。"
+    IDS_MENU_SETTINGS "設定"
+    IDS_TRAY_TIMER_ERROR "トレイクリックのタイマーを開始できませんでした。"
 END

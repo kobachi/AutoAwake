@@ -1,8 +1,8 @@
 # AutoAwake settings
 
-Clicking the tray icon shows a menu with a baseline sleep prevention choice (Auto, Prevent sleep, Prevent display off, Prevent screen saver and lock) and Exit. The baseline is the minimum mode: the strongest of it and any matching condition (NoSleep < KeepDisplay < KeepUnlocked) is applied, and it is active even with no matching condition. Auto keeps the condition-only behavior below. The baseline applies only while running, is not saved, and starts in Auto.
+Clicking the tray icon shows a menu with a baseline sleep prevention choice (Auto, Prevent sleep, Prevent display off, Prevent screen saver and lock), Settings and Exit. A left single-click waits for the system double-click interval before opening the menu; a right click opens it immediately. The baseline is the minimum mode: the strongest of it and any matching condition (NoSleep < KeepDisplay < KeepUnlocked) is applied, and it is active even with no matching condition. Auto keeps the condition-only behavior below. The baseline applies only while running, is not saved, and starts in Auto.
 
-Double-click the tray icon to launch `AutoAwakeSettings.exe` from the same directory as `AutoAwakeCore.exe`. Launching `AutoAwakeCore.exe` again without arguments also opens Settings instead of starting another tray instance. Only one Settings window can run at a time; a subsequent Settings launch exits without showing anything. An error is shown if Settings cannot be launched.
+Select Settings from the menu or double-click the tray icon to launch `AutoAwakeSettings.exe` from the same directory as `AutoAwakeCore.exe`. Launching `AutoAwakeCore.exe` again without arguments also opens Settings instead of starting another tray instance. Only one Settings window can run at a time; a subsequent Settings launch exits without showing anything. An error is shown if Settings cannot be launched.
 
 ## Command-line mode switching
 

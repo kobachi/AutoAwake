@@ -190,6 +190,17 @@ static int WINAPI test_message_box(HWND window, LPCWSTR message, LPCWSTR title, 
 	return IDOK;
 }
 
+static UINT_PTR WINAPI test_set_timer(HWND window, UINT_PTR id, UINT interval, TIMERPROC callback);
+static BOOL WINAPI test_kill_timer(HWND window, UINT_PTR id);
+static DWORD WINAPI test_tick_count(void);
+static BOOL WINAPI test_cursor_pos(LPPOINT point);
+static BOOL WINAPI test_track_menu(HMENU menu, UINT flags, int x, int y, int reserved, HWND window, const RECT *rect);
+
+#define SetTimer test_set_timer
+#define KillTimer test_kill_timer
+#define GetTickCount test_tick_count
+#define GetCursorPos test_cursor_pos
+#define TrackPopupMenu test_track_menu
 #define update_init test_update_init
 #define update_recover test_update_recover
 #define update_set test_update_set
@@ -230,6 +241,57 @@ static int WINAPI test_message_box(HWND window, LPCWSTR message, LPCWSTR title, 
 #undef MessageBoxW
 #undef GetModuleFileNameW
 #undef ShellExecuteW
+#undef SetTimer
+#undef KillTimer
+#undef GetTickCount
+#undef GetCursorPos
+#undef TrackPopupMenu
+
+static DWORD fake_tick;
+static UINT click_timer_interval;
+static BOOL click_timer_failure;
+static int menu_count;
+static UINT menu_command;
+static BOOL menu_layout_valid;
+static POINT fake_cursor, menu_position;
+
+static UINT_PTR WINAPI test_set_timer(HWND window, UINT_PTR id, UINT interval, TIMERPROC callback)
+{
+	if (id != ID_TRAY_CLICK_TIMER) return SetTimer(window, id, interval, callback);
+	click_timer_interval = interval;
+	return click_timer_failure ? 0 : id;
+}
+
+static BOOL WINAPI test_kill_timer(HWND window, UINT_PTR id)
+{
+	if (id == ID_TRAY_CLICK_TIMER) return TRUE;
+	return KillTimer(window, id);
+}
+
+static DWORD WINAPI test_tick_count(void) { return fake_tick; }
+static BOOL WINAPI test_cursor_pos(LPPOINT point) { *point = fake_cursor; return TRUE; }
+
+static BOOL WINAPI test_track_menu(HMENU menu, UINT flags, int x, int y, int reserved, HWND window, const RECT *rect)
+{
+	MENUITEMINFOW item = { 0 };
+	wchar_t label[64] = { 0 };
+	(void)flags; (void)reserved; (void)window; (void)rect;
+	menu_position.x = x; menu_position.y = y;
+	++menu_count;
+	item.cbSize = sizeof(item);
+	item.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_STRING;
+	item.dwTypeData = label;
+	item.cch = ARRAYSIZE(label);
+	menu_layout_valid = GetMenuItemCount(menu) == 9 &&
+		GetMenuItemInfoW(menu, 6, TRUE, &item) && item.wID == ID_SETTINGS &&
+		(item.fState & MFS_DEFAULT) && wcscmp(label, L"Settings") == 0;
+	item.fMask = MIIM_FTYPE;
+	menu_layout_valid = menu_layout_valid && GetMenuItemInfoW(menu, 7, TRUE, &item) &&
+		(item.fType & MFT_SEPARATOR) && GetMenuItemID(menu, 0) == ID_BASELINE_AUTO &&
+		GetMenuItemID(menu, 2) == ID_BASELINE_NO_SLEEP && GetMenuItemID(menu, 3) == ID_BASELINE_KEEP_DISPLAY &&
+		GetMenuItemID(menu, 4) == ID_BASELINE_KEEP_UNLOCKED && GetMenuItemID(menu, 8) == ID_EXIT;
+	return (BOOL)menu_command;
+}
 
 #define CHECK(condition) do { if (!(condition)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #condition); return 1; } } while (0)
 
@@ -271,12 +333,49 @@ int main(int argc, char **argv)
 		Sleep(3000);
 		return 0;
 	}
+	lstrcpyW(strings[IDS_MENU_SETTINGS - IDS_TITLE], L"Settings");
+	fake_tick = 100;
+	fake_cursor.x = 10; fake_cursor.y = 20;
+	window_proc(NULL, WM_TRAY, ID_TRAY, WM_LBUTTONDOWN);
 	window_proc(NULL, WM_TRAY, ID_TRAY, WM_LBUTTONUP);
+	fake_cursor.x = 30; fake_cursor.y = 40;
 	window_proc(NULL, WM_TRAY, ID_TRAY + 1, WM_LBUTTONDBLCLK);
-	CHECK(launch_count == 0 && monitor_errors == 0);
+	CHECK(tray_click_pending && click_timer_interval == GetDoubleClickTime());
+	CHECK(launch_count == 0 && menu_count == 0 && monitor_errors == 0);
+	fake_tick += click_timer_interval - 1;
+	window_proc(NULL, WM_TIMER, ID_TRAY_CLICK_TIMER, 0);
+	CHECK(menu_count == 0 && tray_click_pending);
+	++fake_tick;
+	window_proc(NULL, WM_TIMER, ID_TRAY_CLICK_TIMER, 0);
+	CHECK(menu_count == 1 && menu_layout_valid && !tray_click_pending);
+	CHECK(menu_position.x == 10 && menu_position.y == 20);
+	window_proc(NULL, WM_TIMER, ID_TRAY_CLICK_TIMER, 0);
+	CHECK(menu_count == 1);
+
+	window_proc(NULL, WM_TRAY, ID_TRAY, WM_LBUTTONDOWN);
+	window_proc(NULL, WM_TRAY, ID_TRAY, WM_LBUTTONUP);
 	window_proc(NULL, WM_TRAY, ID_TRAY, WM_LBUTTONDBLCLK);
 	CHECK(launch_count == 1 && monitor_errors == 0);
 	CHECK(wcscmp(launched_path, L"C:\\Program Files\\AutoAwake\\AutoAwakeSettings.exe") == 0);
+	window_proc(NULL, WM_TRAY, ID_TRAY, WM_LBUTTONUP);
+	fake_tick += click_timer_interval;
+	window_proc(NULL, WM_TIMER, ID_TRAY_CLICK_TIMER, 0);
+	CHECK(menu_count == 1 && !tray_click_pending);
+	window_proc(NULL, WM_TRAY, ID_TRAY, WM_LBUTTONDOWN);
+	window_proc(NULL, WM_TRAY, ID_TRAY, WM_LBUTTONUP);
+	menu_command = ID_SETTINGS;
+	window_proc(NULL, WM_TRAY, ID_TRAY, WM_RBUTTONUP);
+	CHECK(menu_count == 2 && menu_layout_valid && launch_count == 2 && !tray_click_pending);
+	CHECK(menu_position.x == 30 && menu_position.y == 40);
+	window_proc(NULL, WM_TIMER, ID_TRAY_CLICK_TIMER, 0);
+	CHECK(menu_count == 2);
+	menu_command = 0;
+	click_timer_failure = TRUE;
+	window_proc(NULL, WM_TRAY, ID_TRAY, WM_LBUTTONUP);
+	CHECK(!tray_click_pending && monitor_errors == 1);
+	click_timer_failure = FALSE;
+	monitor_errors = 0;
+	launch_count = 1;
 	launch_failure = TRUE;
 	window_proc(NULL, WM_TRAY, ID_TRAY, WM_LBUTTONDBLCLK);
 	CHECK(launch_count == 2 && monitor_errors == 1);
