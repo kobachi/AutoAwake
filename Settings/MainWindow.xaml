@@ -41,9 +41,13 @@
                         IsSettingsVisible="False" IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False"
                         SelectionChanged="Navigation_SelectionChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Uid="GeneralNavigation" x:Name="GeneralNavigation" Icon="Setting" />
-                <NavigationViewItem x:Uid="CpuNavigation" x:Name="CpuNavigation" Icon="ReportHacked" />
-                <NavigationViewItem x:Uid="ApplicationsNavigation" x:Name="ApplicationsNavigation" Icon="AllApps" />
+                <NavigationViewItem x:Uid="GeneralNavigation" x:Name="GeneralNavigation" Icon="Home" />
+				<NavigationViewItem x:Uid="CpuNavigation" x:Name="CpuNavigation">
+					<NavigationViewItem.Icon>
+						<FontIcon Glyph="&#xE950;" />
+					</NavigationViewItem.Icon>
+				</NavigationViewItem>
+				<NavigationViewItem x:Uid="ApplicationsNavigation" x:Name="ApplicationsNavigation" Icon="AllApps" />
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem x:Uid="AboutNavigation" x:Name="AboutNavigation" Icon="Help" />
@@ -193,7 +197,7 @@
                                             </Grid.ColumnDefinitions>
                                             <Border x:Name="HoverBackground" Grid.ColumnSpan="4" Margin="-24,-20" Visibility="Collapsed" IsHitTestVisible="False"
                                                     Background="{ThemeResource SubtleFillColorSecondaryBrush}" />
-                                            <FontIcon Glyph="&#xE700;" VerticalAlignment="Center" IsHitTestVisible="False" />
+                                            <FontIcon Glyph="&#xE700;" VerticalAlignment="Center" IsHitTestVisible="False" Margin="-4,0,4,0" />
                                             <StackPanel Grid.Column="1" Spacing="4">
                                                 <TextBlock Text="{x:Bind SectionName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind SectionName, Mode=OneWay}"
                                                            TextTrimming="CharacterEllipsis" />
