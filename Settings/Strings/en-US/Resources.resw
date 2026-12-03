@@ -19,6 +19,12 @@
   <data name="StartupHeading.Text" xml:space="preserve"><value>Startup</value></data>
   <data name="RegisterStartup.Content" xml:space="preserve"><value>Add to startup</value></data>
   <data name="RemoveStartup.Content" xml:space="preserve"><value>Remove from startup</value></data>
+  <data name="BackupHeading.Text" xml:space="preserve"><value>Back up and restore settings</value></data>
+  <data name="BackupButton.Content" xml:space="preserve"><value>Back up</value></data>
+  <data name="RestoreButton.Content" xml:space="preserve"><value>Restore</value></data>
+  <data name="BackupFileType" xml:space="preserve"><value>INI files</value></data>
+  <data name="BackupErrorTitle" xml:space="preserve"><value>Could not back up settings</value></data>
+  <data name="RestoreErrorTitle" xml:space="preserve"><value>Could not restore settings</value></data>
   <data name="StartupErrorTitle" xml:space="preserve"><value>Could not read or change startup registration</value></data>
   <data name="StartupStateDisabled" xml:space="preserve"><value>Startup is disabled.</value></data>
   <data name="StartupStateEnabled" xml:space="preserve"><value>Startup is enabled.</value></data>

@@ -334,6 +334,61 @@ public sealed partial class MainWindow {
 		}
 	}
 
+	/// <summary>Backs up the current INI file to a user-selected location.</summary>
+	private async void Backup_Click(object sender, RoutedEventArgs args) {
+		BackupButton.IsEnabled = false;
+		RestoreButton.IsEnabled = false;
+		try {
+			var picker = new FileSavePicker(AppWindow.Id) {
+				SuggestedFileName = "AutoAwake-settings",
+				DefaultFileExtension = ".ini"
+			};
+			picker.FileTypeChoices.Add(new ResourceLoader().GetString("BackupFileType"), [".ini"]);
+			var file = await picker.PickSaveFileAsync();
+			if (file != null) settingsStore.Backup(file.Path);
+		} catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or COMException) {
+			await ShowBackupError("BackupErrorTitle", e);
+		} finally {
+			BackupButton.IsEnabled = true;
+			RestoreButton.IsEnabled = true;
+		}
+	}
+
+	/// <summary>Restores a selected INI file and refreshes the bound controls.</summary>
+	private async void Restore_Click(object sender, RoutedEventArgs args) {
+		BackupButton.IsEnabled = false;
+		RestoreButton.IsEnabled = false;
+		try {
+			var picker = new FileOpenPicker(AppWindow.Id);
+			picker.FileTypeFilter.Add(".ini");
+			var file = await picker.PickSingleFileAsync();
+			if (file != null) {
+				initialized = false;
+				try {
+					settingsStore.Restore(file.Path);
+				} finally {
+					initialized = true;
+				}
+			}
+		} catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or FormatException or InvalidOperationException or NotSupportedException or COMException) {
+			await ShowBackupError("RestoreErrorTitle", e);
+		} finally {
+			BackupButton.IsEnabled = true;
+			RestoreButton.IsEnabled = true;
+		}
+	}
+
+	private async Task ShowBackupError(string titleKey, Exception error) {
+		var resources = new ResourceLoader();
+		var dialog = new ContentDialog {
+			XamlRoot = ContentRoot.XamlRoot,
+			Title = resources.GetString(titleKey),
+			Content = error.Message,
+			CloseButtonText = resources.GetString("DialogClose")
+		};
+		await dialog.ShowAsync();
+	}
+
 	/// <summary>Opens the executable picker and adds the selected application rule.</summary>
 	private async void AddApplication_Click(object sender, RoutedEventArgs args) {
 		try {

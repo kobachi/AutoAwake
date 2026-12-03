@@ -19,6 +19,12 @@
   <data name="StartupHeading.Text" xml:space="preserve"><value>スタートアップ</value></data>
   <data name="RegisterStartup.Content" xml:space="preserve"><value>スタートアップに登録</value></data>
   <data name="RemoveStartup.Content" xml:space="preserve"><value>スタートアップから削除</value></data>
+  <data name="BackupHeading.Text" xml:space="preserve"><value>設定のバックアップと復元</value></data>
+  <data name="BackupButton.Content" xml:space="preserve"><value>バックアップ</value></data>
+  <data name="RestoreButton.Content" xml:space="preserve"><value>復元</value></data>
+  <data name="BackupFileType" xml:space="preserve"><value>INIファイル</value></data>
+  <data name="BackupErrorTitle" xml:space="preserve"><value>設定をバックアップできませんでした</value></data>
+  <data name="RestoreErrorTitle" xml:space="preserve"><value>設定を復元できませんでした</value></data>
   <data name="StartupErrorTitle" xml:space="preserve"><value>スタートアップの状態を取得または変更できませんでした</value></data>
   <data name="StartupStateDisabled" xml:space="preserve"><value>自動起動は無効です。</value></data>
   <data name="StartupStateEnabled" xml:space="preserve"><value>自動起動は有効です。</value></data>

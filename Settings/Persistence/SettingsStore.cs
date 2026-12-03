@@ -51,6 +51,7 @@ public sealed partial class SettingsStore : IDisposable {
 	private string? lastError;
 
 	private bool suspendApplicationSaves;
+	private bool suspendAllSaves;
 	private bool reorderApplications;
 
 	/// <summary>Gets the settings model managed by this store.</summary>
@@ -257,7 +258,7 @@ public sealed partial class SettingsStore : IDisposable {
 
 	/// <summary>Saves settings when a monitored property changes.</summary>
 	private void OnPropertyChanged(object? sender, PropertyChangedEventArgs e) {
-		if (sender is ApplicationSettings && (suspendApplicationSaves || e.PropertyName == nameof(ApplicationSettings.ActionIndex))) {
+		if (suspendAllSaves || (sender is ApplicationSettings && (suspendApplicationSaves || e.PropertyName == nameof(ApplicationSettings.ActionIndex)))) {
 			return;
 		}
 		TrySave();
@@ -265,6 +266,7 @@ public sealed partial class SettingsStore : IDisposable {
 
 	/// <summary>Tracks and saves an edited hotkey.</summary>
 	private void OnHotkeyChanged(object? sender, PropertyChangedEventArgs e) {
+		if (suspendAllSaves) return;
 		if (e.PropertyName is null) throw new InvalidOperationException("A hotkey property name is required.");
 		changedHotkeys.Add(e.PropertyName);
 		TrySave();
@@ -273,6 +275,7 @@ public sealed partial class SettingsStore : IDisposable {
 	/// <summary>Updates subscriptions and saves when an application rule is added or removed.</summary>
 	private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) {
 		UpdateSubscriptions();
+		if (suspendAllSaves) return;
 		if (e.Action == NotifyCollectionChangedAction.Move) reorderApplications = true;
 		if (!suspendApplicationSaves) TrySave();
 	}
@@ -343,6 +346,57 @@ public sealed partial class SettingsStore : IDisposable {
 		}
 		WindowBounds = (x, y, width, height);
 		TrySave();
+	}
+
+	/// <summary>Copies the current settings file to a user-selected backup.</summary>
+	public void Backup(string destination) {
+		destination = Path.GetFullPath(destination);
+		if (string.Equals(destination, path, StringComparison.OrdinalIgnoreCase)) {
+			throw new IOException("The backup cannot replace the active settings file.");
+		}
+		var directory = Path.GetDirectoryName(destination) ?? throw new IOException("The backup directory is unavailable.");
+		var temp = Path.Combine(directory, "." + Guid.NewGuid().ToString("N") + ".tmp");
+		try {
+			File.Copy(path, temp, false);
+			File.Move(temp, destination, true);
+		} finally {
+			if (File.Exists(temp)) File.Delete(temp);
+		}
+	}
+
+	/// <summary>Validates a backup before replacing the settings file and refreshing the existing model.</summary>
+	public void Restore(string source) {
+		var directory = Path.GetDirectoryName(path)!;
+		var temp = Path.Combine(directory, "." + Guid.NewGuid().ToString("N") + ".tmp");
+		try {
+			File.Copy(source, temp, false);
+			using var restored = Open(temp);
+			File.Move(temp, path, true);
+			suspendAllSaves = true;
+			try {
+				var values = restored.Settings;
+				Settings.Interval = values.Interval;
+				Settings.SuppressWindowsUpdate = values.SuppressWindowsUpdate;
+				Settings.CpuUsageEnabled = values.CpuUsageEnabled;
+				Settings.CpuUsageThreshold = values.CpuUsageThreshold;
+				Settings.CpuUsageAction = values.CpuUsageAction;
+				Settings.Hotkeys.Auto = values.Hotkeys.Auto;
+				Settings.Hotkeys.NoSleep = values.Hotkeys.NoSleep;
+				Settings.Hotkeys.KeepDisplay = values.Hotkeys.KeepDisplay;
+				Settings.Hotkeys.KeepUnlocked = values.Hotkeys.KeepUnlocked;
+				Settings.Applications.Clear();
+				foreach (var rule in values.Applications) Settings.Applications.Add(rule);
+				savedSections = new Dictionary<ApplicationSettings, string>(restored.savedSections);
+				WindowBounds = restored.WindowBounds;
+				changedHotkeys.Clear();
+				reorderApplications = false;
+				lastError = null;
+			} finally {
+				suspendAllSaves = false;
+			}
+		} finally {
+			if (File.Exists(temp)) File.Delete(temp);
+		}
 	}
 
 	/// <summary>Validates settings and applies them to the settings file through a temporary file.</summary>
