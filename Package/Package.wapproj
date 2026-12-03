@@ -112,6 +112,9 @@
     <Content Include="Images\Wide310x150Logo.scale-150.png" />
     <Content Include="Images\Wide310x150Logo.scale-200.png" />
     <Content Include="Images\Wide310x150Logo.scale-400.png" />
+    <None Include="Sandbox\settings.ini" />
+    <None Include="Sandbox\Setup.ps1" />
+    <None Include="Start-Sandbox.ps1" />
     <None Include="Package.StoreAssociation.xml" />
   </ItemGroup>
   <ItemGroup>
