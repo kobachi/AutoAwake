@@ -156,56 +156,62 @@
                             <TextBlock x:Uid="AddApplication" />
                         </StackPanel>
                     </Button>
-                    <ListView x:Name="ApplicationList" Grid.Row="1" SelectionMode="None"
-                              HorizontalContentAlignment="Stretch" AllowDrop="True" CanDragItems="True" CanReorderItems="True"
-                              DragItemsStarting="ApplicationList_DragItemsStarting" DragItemsCompleted="ApplicationList_DragItemsCompleted"
-                              DragOver="ApplicationList_DragOver" Drop="ApplicationList_Drop"
-                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                              ItemsSource="{x:Bind Settings.Applications, Mode=OneWay}">
-                        <ListView.ItemContainerStyle>
-                            <Style TargetType="ListViewItem">
-                                <Setter Property="Padding" Value="0" />
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            </Style>
-                        </ListView.ItemContainerStyle>
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="models:ApplicationSettings">
-                                <Grid ColumnSpacing="12" Padding="6" VerticalAlignment="Center" Background="Transparent"
-                                      PointerEntered="ApplicationRow_PointerEntered" PointerExited="ApplicationRow_PointerExited"
-                                      BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border x:Name="HoverBackground" Grid.ColumnSpan="4" Margin="-6" Visibility="Collapsed" IsHitTestVisible="False"
-                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}" />
-                                    <FontIcon Glyph="&#xE700;" VerticalAlignment="Center" IsHitTestVisible="False" />
-                                    <StackPanel Grid.Column="1" Spacing="4">
-                                        <TextBlock Text="{x:Bind SectionName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind SectionName, Mode=OneWay}"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{x:Bind Path, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Path, Mode=OneWay}"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{x:Bind local:MainWindow.ApplicationSummary(Action, VisibleWindowOnly), Mode=OneWay}"
-                                                   TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <Button x:Uid="EditApplicationButton" Grid.Column="2" VerticalAlignment="Center" Click="EditApplication_Click">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <SymbolIcon Symbol="Edit" />
-                                            <TextBlock x:Uid="EditApplication" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button x:Uid="DeleteApplicationButton" Grid.Column="3" VerticalAlignment="Center" Click="DeleteApplication_Click">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <SymbolIcon Symbol="Delete" />
-                                            <TextBlock x:Uid="DeleteApplication" />
-                                        </StackPanel>
-                                    </Button>
-                                </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                    <Grid Grid.Row="1" Background="Transparent" AllowDrop="True"
+                          DragOver="ApplicationList_DragOver" Drop="ApplicationList_Drop">
+                        <Border VerticalAlignment="Top" CornerRadius="8"
+                                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+                            <ListView x:Name="ApplicationList" SelectionMode="None"
+                                      HorizontalContentAlignment="Stretch" AllowDrop="True" CanDragItems="True" CanReorderItems="True"
+                                      DragItemsStarting="ApplicationList_DragItemsStarting" DragItemsCompleted="ApplicationList_DragItemsCompleted"
+                                      DragOver="ApplicationList_DragOver" Drop="ApplicationList_Drop"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      ItemsSource="{x:Bind Settings.Applications, Mode=OneWay}">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="Margin" Value="0,0,0,1" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ApplicationSettings">
+                                        <Grid ColumnSpacing="12" Padding="24,20" VerticalAlignment="Center"
+                                              Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                              PointerEntered="ApplicationRow_PointerEntered" PointerExited="ApplicationRow_PointerExited">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border x:Name="HoverBackground" Grid.ColumnSpan="4" Margin="-24,-20" Visibility="Collapsed" IsHitTestVisible="False"
+                                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                            <FontIcon Glyph="&#xE700;" VerticalAlignment="Center" IsHitTestVisible="False" />
+                                            <StackPanel Grid.Column="1" Spacing="4">
+                                                <TextBlock Text="{x:Bind SectionName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind SectionName, Mode=OneWay}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{x:Bind local:MainWindow.ApplicationSummary(Action, VisibleWindowOnly), Mode=OneWay}"
+                                                           ToolTipService.ToolTip="{x:Bind local:MainWindow.ApplicationSummary(Action, VisibleWindowOnly), Mode=OneWay}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Button x:Uid="EditApplicationButton" Grid.Column="2" VerticalAlignment="Center" Click="EditApplication_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <SymbolIcon Symbol="Edit" />
+                                                    <TextBlock x:Uid="EditApplication" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button x:Uid="DeleteApplicationButton" Grid.Column="3" VerticalAlignment="Center" Click="DeleteApplication_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <SymbolIcon Symbol="Delete" />
+                                                    <TextBlock x:Uid="DeleteApplication" />
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Border>
+                    </Grid>
                 </Grid>
                 <StackPanel x:Name="AboutContent" HorizontalAlignment="Center" VerticalAlignment="Center"
                             Spacing="8" Visibility="Collapsed">
