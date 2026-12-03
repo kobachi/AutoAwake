@@ -60,6 +60,7 @@ public sealed partial class MainWindow {
 		settingsStore.SaveFailed += SettingsError.ShowSaveError;
 		InitializeComponent();
 		ConfigureShortcutBoxes();
+		CliMode.SelectedIndex = 0;
 
 		// Bind the settings and application information to the view.
 		AutoAwakeNotRunningNotice.IsOpen = !IsAutoAwakeRunning();
@@ -70,6 +71,7 @@ public sealed partial class MainWindow {
 		Navigation.SelectedItem = GeneralNavigation;
 		GeneralContent.Visibility = Visibility.Visible;
 		initialized = true;
+		UpdateCliCommand();
 
 		// Configure the custom title bar and initialize theme handling.
 		Title = AppTitleBar.Title;
@@ -455,6 +457,46 @@ public sealed partial class MainWindow {
 	private void DeleteApplication_Click(object sender, RoutedEventArgs args) {
 		if (sender is Button { DataContext: ApplicationSettings application }) {
 			Settings.Applications.Remove(application);
+		}
+	}
+
+	private void CliMode_SelectionChanged(object sender, SelectionChangedEventArgs args) {
+		if (initialized) UpdateCliCommand();
+	}
+
+	private void CliSilent_Changed(object sender, RoutedEventArgs args) {
+		if (initialized) UpdateCliCommand();
+	}
+
+	private void CliCommand_GotFocus(object sender, RoutedEventArgs args) {
+		CliCommand.SelectAll();
+	}
+
+	private void CliCommand_PointerReleased(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs args) {
+		CliCommand.SelectAll();
+	}
+
+	private void UpdateCliCommand() {
+		var mode = CliMode.SelectedIndex switch {
+			0 => "auto",
+			1 => "NoSleep",
+			2 => "KeepDisplay",
+			3 => "KeepUnlocked",
+			_ => throw new InvalidOperationException("Invalid CLI mode.")
+		};
+		CliCommand.Text = "autoawake /mode=" + mode + (CliSilent.IsChecked == true ? " /silent" : "");
+	}
+
+	private void CliCopy_Click(object sender, RoutedEventArgs args) {
+		try {
+			var data = new DataPackage();
+			data.SetText(CliCommand.Text);
+			Clipboard.SetContent(data);
+			Clipboard.Flush();
+			CliCopyError.IsOpen = false;
+		} catch (Exception e) when (e is COMException or InvalidOperationException or UnauthorizedAccessException) {
+			CliCopyError.Message = new ResourceLoader().GetString("CliCopyError") + "\n" + e.Message;
+			CliCopyError.IsOpen = true;
 		}
 	}
 

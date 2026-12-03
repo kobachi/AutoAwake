@@ -26,6 +26,15 @@
   <data name="StartupStateDisabledByPolicy" xml:space="preserve"><value>Startup is blocked by administrator policy or Windows.</value></data>
   <data name="StartupStateEnabledByPolicy" xml:space="preserve"><value>Startup is enabled by administrator policy.</value></data>
   <data name="StartupUnavailable" xml:space="preserve"><value>Startup settings are available only when installed as an MSIX package.</value></data>
+  <data name="CliHeading.Text" xml:space="preserve"><value>Command line</value></data>
+  <data name="CliDescription.Text" xml:space="preserve"><value>Use the following command to set the sleep prevention mode.</value></data>
+  <data name="CliModeLabel.Text" xml:space="preserve"><value>Sleep prevention mode</value></data>
+  <data name="CliMode.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Sleep prevention mode</value></data>
+  <data name="CliModeAuto.Content" xml:space="preserve"><value>Auto</value></data>
+  <data name="CliSilent.Content" xml:space="preserve"><value>Do not notify on change</value></data>
+  <data name="CliCopy.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Copy command</value></data>
+  <data name="CliCopy.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Copy command</value></data>
+  <data name="CliCopyError" xml:space="preserve"><value>Could not copy the command.</value></data>
   <data name="GeneralNavigation.Content" xml:space="preserve"><value>General</value></data>
   <data name="CpuNavigation.Content" xml:space="preserve"><value>CPU usage</value></data>
   <data name="ApplicationsNavigation.Content" xml:space="preserve"><value>Apps</value></data>

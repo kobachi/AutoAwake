@@ -26,6 +26,15 @@
   <data name="StartupStateDisabledByPolicy" xml:space="preserve"><value>自動起動は管理者のポリシーまたはWindowsによって禁止されています。</value></data>
   <data name="StartupStateEnabledByPolicy" xml:space="preserve"><value>自動起動は管理者のポリシーによって有効です。</value></data>
   <data name="StartupUnavailable" xml:space="preserve"><value>自動起動の設定はMSIXパッケージでインストールした場合のみ利用できます。</value></data>
+  <data name="CliHeading.Text" xml:space="preserve"><value>コマンドライン</value></data>
+  <data name="CliDescription.Text" xml:space="preserve"><value>以下のコマンド入力によりスリープ防止モードを設定できます。</value></data>
+  <data name="CliModeLabel.Text" xml:space="preserve"><value>スリープ防止モード</value></data>
+  <data name="CliMode.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>スリープ防止モード</value></data>
+  <data name="CliModeAuto.Content" xml:space="preserve"><value>自動</value></data>
+  <data name="CliSilent.Content" xml:space="preserve"><value>変更を通知しない</value></data>
+  <data name="CliCopy.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>コマンドをコピー</value></data>
+  <data name="CliCopy.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>コマンドをコピー</value></data>
+  <data name="CliCopyError" xml:space="preserve"><value>コマンドをコピーできませんでした。</value></data>
   <data name="GeneralNavigation.Content" xml:space="preserve"><value>全体</value></data>
   <data name="CpuNavigation.Content" xml:space="preserve"><value>CPU使用率</value></data>
   <data name="ApplicationsNavigation.Content" xml:space="preserve"><value>アプリ</value></data>
